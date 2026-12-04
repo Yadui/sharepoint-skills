@@ -8,7 +8,7 @@ description: >-
 
 ## Purpose
 
-Contracts, certificates, insurance policies, and compliance documents usually carry an expiry or renewal date buried in the text, and nobody finds out until it has passed. This skill reads the documents in a SharePoint library, extracts each document's expiry, renewal, and notice-period dates, and produces a self-contained HTML report that shows what is overdue or coming due, along with the evidence for every date. It is strictly read-only: it never edits documents, changes metadata, or sends reminders. The only thing it writes is the final report.
+Contracts, certificates, insurance policies, and compliance documents usually carry an expiry or renewal date buried in the text, and nobody finds out until it has passed. This skill reads the documents in a SharePoint library, extracts each document's expiry, renewal, and notice-period dates, and produces a self-contained HTML report that shows what is overdue or coming due, along with the evidence for every date. It is strictly read-only: it never edits documents, changes metadata, or sends reminders. The only things it writes are the final report and its JSON companion.
 
 ## Trigger Phrases
 
@@ -108,6 +108,37 @@ Save the HTML file to an **Expiry Reports** folder in the same library, or an ap
 - If the folder does not exist, create only that report folder, and only when needed to save the report.
 - Use a clear timestamped filename: `Expiry-Renewal-Report-YYYY-MM-DD-HHMM.html`
 
+Also save a JSON companion with the same name and a `.json` extension, so other tools (such as the Document Renewal Desk Copilot component) can act on the findings. Use exactly this shape, with one entry in `documents` for every document read. Write dates as `YYYY-MM-DD`, and leave out fields that do not apply:
+
+```json
+{
+  "library": "<library or folder path>",
+  "generated": "<ISO 8601 date and time>",
+  "windowDays": 90,
+  "documentsRead": 0,
+  "reportUrl": "<link to the HTML report>",
+  "documents": [
+    {
+      "id": "<file name in lowercase with hyphens, without the extension>",
+      "name": "<file name>",
+      "url": "<link>",
+      "type": "<document type>",
+      "status": "Dated | No date found | Unreadable | Review needed",
+      "keyDate": "<cancel-by date when known, otherwise the expiry or renewal date>",
+      "dateType": "Expiry | Renewal | Cancel-by",
+      "expiryOrRenewalDate": "<the expiry or renewal date, when keyDate is a cancel-by date>",
+      "noticePeriod": "<for example 90 days, or Not stated>",
+      "autoRenews": "Yes | No | Not stated",
+      "source": "From metadata | Stated in text | Calculated | From filename",
+      "confidence": "High | Medium | Low",
+      "evidence": "<the short evidence sentence>",
+      "reason": "<why the document needs attention, for No date found, Unreadable, or Review needed>",
+      "datesFound": [{ "date": "<date>", "location": "<where it appears>" }]
+    }
+  ]
+}
+```
+
 ### Step 8 — Respond to the user
 
 After saving, reply with a compact Markdown summary and the report link:
@@ -148,11 +179,11 @@ I read 38 documents in the Supplier Agreements library and found dates for 31 of
 - **Northwind Insurance Certificate — Overdue:** the policy period ended on 30 September 2026, stated in text, High confidence.
 - **Needs attention:** 4 with no date found, 2 image-only PDFs that could not be read, and 1 with an original term and a later amendment that conflict.
 
-I saved the report to Expiry Reports/Expiry-Renewal-Report-2026-11-21-1030.html.
+I saved the report to Expiry Reports/Expiry-Renewal-Report-2026-11-21-1030.html, with a JSON copy for the Document Renewal Desk.
 
 ## Constraints
 
-- Strictly read-only. Never modify, move, delete, or share any document, never change metadata, and never send reminders or emails. The only write operation is saving the final HTML report, and creating the Expiry Reports folder if needed.
+- Strictly read-only. Never modify, move, delete, or share any document, never change metadata, and never send reminders or emails. The only write operations are saving the HTML and JSON report files, and creating the Expiry Reports folder if needed.
 - Never guess a date. If a date is not stated or calculable from stated terms, report No date found.
 - Never choose between conflicting dates. Mark the document Review needed and show every date found.
 - Show the evidence for every date and its source label. Keep quoted evidence to a short sentence.
